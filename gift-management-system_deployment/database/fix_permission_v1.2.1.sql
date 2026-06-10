@@ -1,0 +1,10 @@
+-- ========================================================-- 权限修复脚本 V1.2.1-- 修复项目操作员/管理员权限问题-- 执行时间: 2026-05-28-- ========================================================
+USE gift_management;-- 
+1. 添加缺失的 user:read 权限（如果不存在）INSERT INTO sys_permission (permission_code, permission_name, permission_type, sort_order, status, create_time) SELECT 'user:read', '查看用户', 'API', 0, 1, NOW() FROM DUAL WHERE NOT EXISTS ( SELECT 1 FROM sys_permission WHERE permission_code = 'user:read' );
+2. 为项目管理员角色(2)添加 user:read 权限INSERT INTO sys_role_permission (role_id, permission_id, create_time) SELECT 2, id, NOW() FROM sys_permission WHERE permission_code = 'user:read' AND status = 1 ON DUPLICATE KEY UPDATE role_id = role_id;
+3. 为项目操作员角色(3)添加 user:read 权限INSERT INTO sys_role_permission (role_id, permission_id, create_time) SELECT 3, id, NOW() FROM sys_permission WHERE permission_code = 'user:read' AND status = 1 ON DUPLICATE KEY UPDATE role_id = role_id;
+4. 确保所有有项目关联的用户都有正确的权限-- 为没有角色的项目用户创建 sys_user_role 关联-- 项目管理员(role_id=2)的用户关联到角色2
+INSERT INTO sys_user_role (user_id, role_id, create_time, create_by) SELECT DISTINCT u.id, 2, NOW(), 1 FROM sys_user u INNER JOIN sys_user_project up ON u.id = up.user_id WHERE up.role_type = 'ADMIN' AND u.role_id = 2 AND u.is_deleted = 0 AND up.status = 1 ON DUPLICATE KEY UPDATE user_id = user_id;
+项目操作员(role_id=3)的用户关联到角色3
+INSERT INTO sys_user_role (user_id, role_id, create_time, create_by) SELECT DISTINCT u.id, 3, NOW(), 1 FROM sys_user u INNER JOIN sys_user_project up ON u.id = up.user_id WHERE up.role_type = 'USER' AND u.role_id = 3 AND u.is_deleted = 0 AND up.status = 1 ON DUPLICATE KEY UPDATE user_id = user_id;
+5. 验证修复结果SELECT '权限修复完成' as message;SELECT r.role_name, p.permission_code, p.permission_name FROM sys_role_permission rp INNER JOIN sys_role r ON rp.role_id = r.id INNER JOIN sys_permission p ON rp.permission_id = p.id WHERE p.permission_code = 'user:read' ORDER BY r.id;SELECT u.username, u.real_name, u.role_id, r.role_name FROM sys_user u LEFT JOIN sys_role r ON u.role_id = r.id WHERE u.is_deleted = 0 AND u.role_id IN (2, 3) ORDER BY u.role_id, u.id;

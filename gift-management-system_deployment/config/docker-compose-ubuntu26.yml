@@ -1,0 +1,120 @@
+# 红白事资金收支出管理系统 - Docker Compose配置 (Ubuntu 26.04 + MySQL 9.7)
+# 适配环境: Ubuntu 26.04 + Docker + MySQL 9.7
+# 部署路径: /data/gift_management
+
+version: '3.8'
+
+services:
+  # 后端服务 (Ubuntu 26.04 适配版)
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../config/Dockerfile.backend-ubuntu26
+    container_name: gift-management-backend
+    environment:
+      # 服务器配置
+      SERVER_PORT: ${SERVER_PORT:-9090}
+      SERVER_CONTEXT_PATH: ${SERVER_CONTEXT_PATH:-/api}
+      # 数据库连接配置 (使用外部MySQL)
+      MYSQL_HOST: ${MYSQL_HOST:-172.16.253.24}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gift_management}
+      MYSQL_USER: ${MYSQL_USER:-root}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-QWEasd12#$}
+      MYSQL_VERSION: "9.7"
+      # Redis配置
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      # 日志配置
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-DEBUG}
+      LOG_FILE_PATH: /app/logs/app.log
+      # JVM配置
+      JVM_OPTS: ${JVM_OPTS:--Xms512m -Xmx1024m -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/logs/heapdump.hprof}
+      # Spring配置
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-ubuntu26}
+      WAIT_FOR_DB: "true"
+      DB_CONNECTION_TIMEOUT: "60"
+      # 时区
+      TZ: Asia/Shanghai
+      LANG: zh_CN.UTF-8
+    volumes:
+      - ../logs/backend:/app/logs
+      - ../config/application-ubuntu26.yml:/app/config/application.yml:ro
+    ports:
+      - "${SERVER_PORT:-9090}:9090"
+    networks:
+      - gift-management-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/api/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+  # 前端服务 (Nginx)
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../config/Dockerfile.frontend
+    container_name: gift-management-frontend
+    environment:
+      TZ: Asia/Shanghai
+      NGINX_WORKER_PROCESSES: auto
+      NGINX_WORKER_CONNECTIONS: 1024
+    volumes:
+      - ../logs/nginx:/var/log/nginx
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # 注意：不使用volume挂载dist目录，完全使用Docker构建的静态文件
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    networks:
+      - gift-management-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Redis 服务 (可选)
+  redis:
+    image: redis:7-alpine
+    container_name: gift-management-redis
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - redis_data:/data
+      - ../logs/redis:/var/log/redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    networks:
+      - gift-management-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+
+# 数据卷
+volumes:
+  redis_data:
+    driver: local
+
+# 网络
+networks:
+  gift-management-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

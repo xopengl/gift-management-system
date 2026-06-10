@@ -1,0 +1,107 @@
+# 红白事资金收支出管理系统 - 后端Dockerfile (Ubuntu 26.04适配版)
+# 基础镜像: Ubuntu 26.04 + OpenJDK 17
+# 适配环境: Ubuntu 26.04 + Docker + MySQL 9.7
+
+# 构建阶段
+FROM ubuntu:26.04 AS builder
+
+# 设置环境变量
+ENV DEBIAN_FRONTEND=noninteractive \
+    TZ=Asia/Shanghai
+
+# 安装构建依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk \
+    maven \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# 设置工作目录
+WORKDIR /build
+
+# 复制pom文件（利用Docker缓存）
+COPY pom.xml .
+
+# 下载依赖（缓存层）
+RUN mvn dependency:go-offline -B
+
+# 复制源代码
+COPY src ./src
+
+# 构建JAR包（跳过测试）
+RUN mvn clean package -DskipTests -B \
+    && mkdir -p target/dependency \
+    && cd target/dependency \
+    && jar -xf ../*.jar
+
+# 运行阶段
+FROM ubuntu:26.04
+
+# 设置环境变量
+ENV DEBIAN_FRONTEND=noninteractive \
+    TZ=Asia/Shanghai \
+    LANG=zh_CN.UTF-8 \
+    LANGUAGE=zh_CN:zh \
+    LC_ALL=zh_CN.UTF-8
+
+# 安装运行时依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jre \
+    curl \
+    tzdata \
+    locales \
+    && locale-gen zh_CN.UTF-8 \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+    && echo $TZ > /etc/timezone \
+    && rm -rf /var/lib/apt/lists/*
+
+# 创建应用用户（安全考虑）
+RUN groupadd -r giftapp && useradd -r -g giftapp giftapp
+
+# 设置工作目录
+WORKDIR /app
+
+# 创建配置和日志目录
+RUN mkdir -p /app/config /app/logs \
+    && chown -R giftapp:giftapp /app
+
+# 从构建阶段复制JAR包
+COPY --from=builder /build/target/*.jar /app/gift-management.jar
+
+# 复制启动脚本
+COPY --from=builder /build/src/main/resources/docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
+
+# 设置环境变量（默认值，可被外部覆盖）
+ENV SERVER_PORT=9090 \
+    SERVER_CONTEXT_PATH=/api \
+    MYSQL_HOST=172.16.253.24 \
+    MYSQL_PORT=3306 \
+    MYSQL_DATABASE=gift_management \
+    MYSQL_USER=root \
+    MYSQL_PASSWORD=QWEasd12#\$ \
+    MYSQL_VERSION=9.7 \
+    REDIS_HOST=localhost \
+    REDIS_PORT=6379 \
+    LOG_LEVEL=INFO \
+    JVM_OPTS="-Xms512m -Xmx1024m -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/logs/heapdump.hprof" \
+    SPRING_PROFILES_ACTIVE=prod \
+    WAIT_FOR_DB=true \
+    DB_CONNECTION_TIMEOUT=60
+
+# 暴露端口
+EXPOSE ${SERVER_PORT}
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:${SERVER_PORT}${SERVER_CONTEXT_PATH}/actuator/health || exit 1
+
+# 切换到应用用户
+USER giftapp
+
+# 设置数据卷（用于挂载外部配置和日志）
+VOLUME ["/app/config", "/app/logs"]
+
+# 启动应用
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

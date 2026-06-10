@@ -1,0 +1,32 @@
+package com.gift.management.common;
+
+import lombok.Getter;
+
+/**
+ * 业务异常类
+ */
+@Getter
+public class BizException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 错误码
+     */
+    private Integer code;
+
+    public BizException(String message) {
+        super(message);
+        this.code = 500;
+    }
+
+    public BizException(Integer code, String message) {
+        super(message);
+        this.code = code;
+    }
+
+    public BizException(String message, Throwable cause) {
+        super(message, cause);
+        this.code = 500;
+    }
+}

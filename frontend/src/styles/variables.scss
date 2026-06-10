@@ -1,0 +1,46 @@
+// 主题变量 - 将通过CSS变量动态设置
+:root {
+  --theme-primary: #2B6CB0;
+  --theme-secondary: #38A169;
+  --theme-background: #FFFFFF;
+  --theme-accent: #E53E3E;
+  --theme-text: #1A202C;
+  --theme-border: #E2E8F0;
+}
+
+// 布局变量
+$sidebar-width: 200px;
+$sidebar-collapsed-width: 64px;
+$header-height: 60px;
+$footer-height: 40px;
+
+// 颜色变量
+$color-primary: var(--theme-primary);
+$color-secondary: var(--theme-secondary);
+$color-background: var(--theme-background);
+$color-accent: var(--theme-accent);
+$color-text: var(--theme-text);
+$color-border: var(--theme-border);
+
+// 间距变量
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 16px;
+$spacing-lg: 24px;
+$spacing-xl: 32px;
+
+// 字体变量
+$font-size-sm: 12px;
+$font-size-base: 14px;
+$font-size-lg: 16px;
+$font-size-xl: 20px;
+$font-size-xxl: 24px;
+
+// 圆角变量
+$border-radius-sm: 4px;
+$border-radius-base: 8px;
+$border-radius-lg: 12px;
+
+// 阴影变量
+$box-shadow-base: 0 2px 8px rgba(0, 0, 0, 0.1);
+$box-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.15);

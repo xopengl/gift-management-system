@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gift.management.mapper.ProjectMapper">
+
+    <!-- 分页查询项目列表 -->
+    <select id="selectProjectPage" resultType="com.gift.management.entity.Project">
+        SELECT * FROM project
+        WHERE is_deleted = 0
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="projectType != null">
+            AND project_type = #{projectType}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (project_code LIKE CONCAT('%', #{keyword}, '%')
+            OR project_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY created_time DESC
+    </select>
+
+</mapper>

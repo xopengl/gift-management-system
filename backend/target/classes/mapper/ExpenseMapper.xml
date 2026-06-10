@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gift.management.mapper.ExpenseMapper">
+
+    <!-- 分页查询支出列表 -->
+    <select id="selectExpensePage" resultType="com.gift.management.entity.Expense">
+        SELECT * FROM expense
+        WHERE is_deleted = 0
+        <if test="projectId != null">
+            AND project_id = #{projectId}
+        </if>
+        <if test="startDate != null">
+            AND DATE(expense_time) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND DATE(expense_time) &lt;= #{endDate}
+        </if>
+        <if test="purpose != null and purpose != ''">
+            AND purpose LIKE CONCAT('%', #{purpose}, '%')
+        </if>
+        <if test="categoryId != null">
+            AND category_id = #{categoryId}
+        </if>
+        <if test="payee != null and payee != ''">
+            AND payee LIKE CONCAT('%', #{payee}, '%')
+        </if>
+        <if test="paymentMethod != null">
+            AND payment_method = #{paymentMethod}
+        </if>
+        ORDER BY expense_time DESC
+    </select>
+
+    <!-- 查询导出数据（不分页） -->
+    <select id="selectListForExport" resultType="com.gift.management.entity.Expense">
+        SELECT * FROM expense
+        WHERE is_deleted = 0
+        <if test="startDate != null">
+            AND DATE(expense_time) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND DATE(expense_time) &lt;= #{endDate}
+        </if>
+        <if test="purpose != null and purpose != ''">
+            AND purpose LIKE CONCAT('%', #{purpose}, '%')
+        </if>
+        <if test="categoryId != null">
+            AND category_id = #{categoryId}
+        </if>
+        <if test="payee != null and payee != ''">
+            AND payee LIKE CONCAT('%', #{payee}, '%')
+        </if>
+        <if test="paymentMethod != null">
+            AND payment_method = #{paymentMethod}
+        </if>
+        ORDER BY expense_time DESC
+    </select>
+
+    <!-- 按用途分类统计支出 -->
+    <select id="statisticsByCategory" resultType="java.util.HashMap">
+        SELECT 
+            c.category_name as category_name,
+            COALESCE(SUM(e.amount), 0) as total_amount,
+            COUNT(*) as record_count
+        FROM expense e
+        LEFT JOIN expense_category c ON e.category_id = c.id
+        WHERE e.is_deleted = 0
+        <if test="projectId != null">
+            AND e.project_id = #{projectId}
+        </if>
+        GROUP BY e.category_id, c.category_name
+        ORDER BY total_amount DESC
+    </select>
+
+</mapper>
